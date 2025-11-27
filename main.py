@@ -1,28 +1,17 @@
-from classes.api_client_klaviyo import KlaviyoAPI
-#from classes.api_client_lightspeed import LightspeedAPI
-from classes.config import Config
-#from classes.db
-from classes.api_client_homebase import HomebaseAPI
-#from classes.term_colour import TermColour
+from jobs.get_lightspeed_sales_to_klaviyo import GetLightspeedSales
+from jobs.filter_sales import FilterSales
 
-#from jobs.add_event 
-#from jobs.create_customer 
-#from jobs.fetch_lightspeed_sales
-#from jobs.filter_sales 
-#from jobs.remove_customer
-
-"""
-API HOMEBASE TESTS
-"""
 def main():
-    homebase = HomebaseAPI(Config())
+    lightspeed_sales_fetcher = GetLightspeedSales()
+    filter_sales_instance = FilterSales()
 
-    # Test login
-    token = homebase.login()
-    print(f"Login Token from main(): {token}")
-    # Test fetch the patients
-    patients = homebase.get_patients("2024-01-01", "2024-12-31")
-    print(f"Patients from main(): {patients}")
+    # Test get sales from : Lightspeed
+    fetch_sales_from_lightspeed = lightspeed_sales_fetcher.fetch_sales("2025-08-20", "2025-08-24")
+    print(f"Fetched Sales from Lightspeed in main(): {fetch_sales_from_lightspeed}")
+
+    # Test filter sales 
+    filtered_sales = filter_sales_instance.filter_sales_by_product()
+    print(f"Filtered Sales in main(): {filtered_sales}")
 
 if __name__ == "__main__":
     main()
