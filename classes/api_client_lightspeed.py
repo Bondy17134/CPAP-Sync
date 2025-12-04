@@ -3,12 +3,21 @@ import logging
 import aiohttp
 import asyncio
 
+"""
+Purpose: Handles ALL communication with Lightspeed Retail POS API
+
+  What it does:
+  - Authenticates with Lightspeed using bearer token
+  - Fetches sales data with date ranges
+  - Gets customer information by ID
+  - Gets product details by ID
+  - Gets register/outlet information
+  - Handles pagination for large datasets
+"""
 class LightspeedAPI:
     def __init__(self, config):
         self.token = config.lightspeed_token
         self.base_url = config.lightspeed_url
-
-    
 
     def search_with_pagination(self, endpoint, params):
         offset = 0

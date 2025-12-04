@@ -1,6 +1,17 @@
 import os
 from dotenv import load_dotenv
 
+"""
+Purpose: Central configuration manager - loads all API credentials and URLs from environment variables
+
+  What it does:
+  - Loads .env file using dotenv library
+  - Stores all API credentials and endpoints:
+    - Lightspeed API token & URL
+    - Klaviyo API token
+    - Homebase username, password & URL
+"""
+
 class Config:
     def __init__(self, env_file=".env"):
         load_dotenv(env_file, override=True)

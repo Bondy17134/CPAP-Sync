@@ -1,8 +1,20 @@
 import requests
 import logging
-import aiohttp
 import asyncio
 import urllib.parse
+import time
+import re
+
+"""
+Purpose: Handles ALL communication with Klaviyo Marketing API
+
+  What it does:
+  - Creates customer profiles in Klaviyo
+  - Searches for profiles by email
+  - Creates marketing events (purchases, trials, etc.)
+  - Manages list memberships (add/remove customers from lists)
+  - Gets profile data including subscriptions
+"""
 
 class KlaviyoAPI:
     def __init__(self, config):
@@ -77,24 +89,100 @@ class KlaviyoAPI:
 
 
     def get_profile_by_email(self, email):
+        """Fetch a profile by email. Klaviyo does not support include=lists when listing profiles,
+        so first fetch the profile list, then request the single profile with include=lists.
+        Returns a list of profile objects (to remain compatible with callers).
+        """
+        # Basic validation and sanitization
+        if not email or not isinstance(email, str):
+            logging.warning(f"Invalid email provided for lookup: {email}")
+            return None
+        email = email.strip().lower()
+        # remove control characters and internal whitespace
+        email = re.sub(r'[\r\n\t]', '', email)
+        email = re.sub(r'\s+', '', email)
+        # quick regex to filter obviously invalid emails
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            logging.warning(f"Skipping profile lookup for invalid email: {email}")
+            return None
 
-        filter_string = f"equals(email,'{email}')"
-        encoded_filter = urllib.parse.quote(filter_string)
-        url = f'{self.base_url}/profiles?filter={encoded_filter}&additional-fields[profile]=subscriptions'
-        response = requests.get(url, headers=self.headers)
-        print(f"DEBUG status: {response.status_code} + \n{response.text}")
+        # Escape single quotes in email
+        safe_email = email.replace("'", "\\'")
+        filter_string = f"equals(email,'{safe_email}')"
+        params = {
+            'filter': filter_string,
+            'additional-fields[profile]': 'subscriptions'
+        }
+        url = f'{self.base_url}/profiles'
 
-        if response.status_code != 200:
+        max_attempts = 3
+        for attempt in range(1, max_attempts + 1):
+            try:
+                response = requests.get(url, headers=self.headers, params=params, timeout=10)
+            except requests.RequestException as e:
+                logging.error(f"Error fetching profile list for {email}: {e}")
+                if attempt < max_attempts:
+                    time.sleep(2 ** (attempt - 1))
+                    continue
+                return None
+
+            print(f"DEBUG status: {response.status_code} + \n{response.text}")
+
+            if response.status_code == 200:
+                data = response.json().get('data', [])
+                if not data:
+                    return None
+
+                # Fetch the single profile with lists included
+                profile_id = data[0].get('id')
+                detail_url = f"{self.base_url}/profiles/{profile_id}"
+                detail_params = {'include': 'lists', 'additional-fields[profile]': 'subscriptions'}
+
+                for d_attempt in range(1, max_attempts + 1):
+                    try:
+                        dresp = requests.get(detail_url, headers=self.headers, params=detail_params, timeout=10)
+                    except requests.RequestException as e:
+                        logging.error(f"Error fetching profile detail for {email}: {e}")
+                        if d_attempt < max_attempts:
+                            time.sleep(2 ** (d_attempt - 1))
+                            continue
+                        return [data[0]]
+
+                    print(f"DEBUG detail status: {dresp.status_code} + \n{dresp.text}")
+
+                    if dresp.status_code == 200:
+                        return [dresp.json().get('data')]
+
+                    if dresp.status_code == 400:
+                        logging.error(f"Bad request fetching profile detail for {email}: {dresp.status_code} - {dresp.text}")
+                        # fall back to returning the basic profile
+                        return [data[0]]
+
+                    if dresp.status_code == 429 or dresp.status_code >= 500:
+                        logging.warning(f"Transient error fetching profile detail for {email}: {dresp.status_code} - retrying (attempt {d_attempt})")
+                        if d_attempt < max_attempts:
+                            time.sleep(2 ** (d_attempt - 1))
+                            continue
+                        logging.error(f"Failed to fetch profile detail for {email} after {max_attempts} attempts: {dresp.status_code} - {dresp.text}")
+                        return [data[0]]
+
+                    logging.error(f"Error fetching profile detail for {email}: {dresp.status_code} - {dresp.text}")
+                    return [data[0]]
+
+            if response.status_code == 400:
+                logging.error(f"Bad request for {email}: {response.status_code} - {response.text}")
+                raise ValueError(f"Bad request for {email}: {response.status_code} - {response.text}")
+
+            if response.status_code == 429 or response.status_code >= 500:
+                logging.warning(f"Transient error fetching profile for {email}: {response.status_code} - retrying (attempt {attempt})")
+                if attempt < max_attempts:
+                    time.sleep(2 ** (attempt - 1))
+                    continue
+                logging.error(f"Failed to fetch profile for {email} after {max_attempts} attempts: {response.status_code} - {response.text}")
+                return None
+
             logging.error(f"Error fetching profile for {email}: {response.status_code} - {response.text}")
             return None
-        
-        if response.status_code == 400:
-            logging.error(f"Bad request for {email}: {response.status_code} - {response.text}")
-            #Figure out a way to error and handle this gracefully
-            raise ValueError(f"Bad request for {email}: {response.status_code} - {response.text}")
-
-        
-        return response.json()['data']
     
     def create_profile(self, email, first_name, last_name, phone, mobile, customer_code, address, dob, customer_group, company_name, source):
 
@@ -138,10 +226,6 @@ class KlaviyoAPI:
             logging.error(f"Error creating profile for {email}: {response.status_code} - {response.text}")
             return None
         return response.json()['data']
-
-        
-    
-    
     
     def create_event(self, event_data):
         url = f"{self.base_url}/events"

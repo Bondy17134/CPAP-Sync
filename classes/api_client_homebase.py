@@ -2,6 +2,16 @@ from classes.config import Config
 import requests 
 import logging
 
+"""
+Purpose: Handles ALL communication with Homebase (Sleep Testing Australia) API
+
+  What it does:
+  - Authenticates with username/password, gets bearer token
+  - Fetches patient records with date ranges
+  - Gets individual patient details by ID
+  - Fetches sleep study records (filtered by "Booked" status)
+"""
+
 class HomebaseAPI:
     def __init__(self, config):
         self.user = config.homebase_user
