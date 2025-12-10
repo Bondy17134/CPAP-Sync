@@ -4,12 +4,12 @@ Orchestrates the 5 domain modules to process sales syncs.
 """
 # Import logging module
 from utils.logger import LoggingSetup
-from utils.constants import MASTER_CUSTOMER_LIST_ID
+from utils.constants import MASTER_CUSTOMER_LIST_ID, SUPABASE_API_KEY, SUPABASE_URL
 
 from classes.api_client_lightspeed import LightspeedAPI
 from classes.api_client_klaviyo import KlaviyoAPI
 from classes.config import Config
-from classes.tracking_db import TrackingDB
+from classes.tracking_supabase import SupabaseTrackingDB
 
 # Import domain modules
 from jobs.domains.sales_retriever import SalesRetriever
@@ -17,6 +17,7 @@ from jobs.domains.sales_filter import SalesFilter
 from jobs.domains.customer_manager import CustomerManager
 from jobs.domains.event_builder import EventBuilder
 from jobs.domains.list_manager import ListManager
+
 
 class SyncSales:
     """
@@ -30,17 +31,30 @@ class SyncSales:
     5. ListManager - Manage profile list memberships
     """
 
-    def __init__(self, start_date="2025-08-20", end_date="2025-08-21"):
+    def __init__(self, start_date="2025-08-20", end_date="2025-08-21", use_supabase_configs=True):
         """
         Initialize with domain modules and reference data.
 
         Args:
             start_date (str): Start date for sales fetch
             end_date (str): End date for sales fetch
+            use_supabase_configs (bool): Load product configs from Supabase (default: True)
         """
+        # Initialize tracking DB 
+        self.tracking_db = SupabaseTrackingDB(SUPABASE_URL, SUPABASE_API_KEY)
+
         # Initialize domain modules
         self.sales_retriever = SalesRetriever()
-        self.sales_filter = SalesFilter(config_source='hardcoded')
+
+        # Initialize sales filter with optional Supabase config
+        if use_supabase_configs:
+            self.sales_filter = SalesFilter(
+                config_source='supabase',
+                supabase_client=self.tracking_db.supabase
+            )
+        else:
+            self.sales_filter = SalesFilter(config_source='hardcoded')
+
         self.customer_manager = CustomerManager()
         self.event_builder = EventBuilder()
         self.list_manager = ListManager()
@@ -51,9 +65,6 @@ class SyncSales:
 
         # Initialize logging
         self.master_customer_list_id = MASTER_CUSTOMER_LIST_ID
-
-        # Initialize tracking DB
-        self.tracking_db = TrackingDB("tracking_sales.db")
 
         # Fetch reference data
         self.registers = self.lightspeed.get_registers()
@@ -97,7 +108,7 @@ class SyncSales:
             try:
                 # Create / ensure a PENDING row for this sale in tracking DB
                 self.tracking_db.upsert_pending(
-                    job_type=sync_type,
+                    job_type=job_type,
                     source=source,
                     external_id=external_id,
                 )
@@ -113,22 +124,33 @@ class SyncSales:
                 customer = self.lightspeed.get_customer_by_id(sale['customer_id'])['data']
                 self.logger.info(f"{customer['first_name']}, {customer['last_name']}, {customer['email']}, {sale['receipt_number']}, {sale['created_at']}")
 
-                # Skip if no email
+                # Skip if no email (mark as SUCCESS to avoid reprocessing)
                 if not customer.get('email'):
                     self.logger.warning(f"Skipping Sale {sale['id']} - {sale['receipt_number']} as customer email is missing")
                     self.tracking_db.mark_failure(
                         job_type, source, external_id, "Missing customer email"
                     )
+                    self.tracking_db.mark_success(
+                        job_type=job_type,
+                        source=source,
+                        external_id=external_id,
+                        target_ref=None, # no Klaviyo profile 
+                    )
                     continue
 
-                # Find or create Klaviyo profile
+                # Find or create Klaviyo profile 
                 profile = self.customer_manager.get_or_create_profile(customer, source='lightspeed')
-
                 if not profile:
                     self.logger.warning(f"Failed to get/create profile for {customer.get('email')}")
                     self.tracking_db.mark_failure(
                         job_type, source, external_id, "Failed to get/create Klaviyo profile"
                         )
+                    # treat as failure so we can retry / investigate later
+                    self.tracking_db.mark_failure(
+                        job_type=job_type, 
+                        source=source, 
+                        external_id=external_id, 
+                        error_message="Failed to get/create Klaviyo profile")
                     continue
 
                 # Remove from DS Customer Master List if present

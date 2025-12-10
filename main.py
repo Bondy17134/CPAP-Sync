@@ -19,7 +19,7 @@ def main():
     # You can comment out any jobs you don't want to run
 
     
-    print(filter_sales_instance.filter_cpap_machines())
+    #print(filter_sales_instance.filter_cpap_machines())
 
     #print(filter_sales_instance.filter_cpap_trials())
 
@@ -27,7 +27,7 @@ def main():
 
     #print(filter_sales_instance.filter_sleep_studies())
 
-    #print(homebase_job.process_homebase_sync("2025-01-01", "2025-01-31"))
+    print(homebase_job.process_homebase_sync("2025-01-01", "2025-01-03"))
 
 
 

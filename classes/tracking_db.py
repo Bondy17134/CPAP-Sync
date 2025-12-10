@@ -1,6 +1,12 @@
 import sqlite3
 from datetime import datetime
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
+from enum import Enum
+
+class SyncStatus(str, Enum):
+    PENDING = "PENDING"
+    SUCCESS = "SUCCESS"
+    FAIL = "FAIL"
 
 class TrackingDB:
     """
@@ -16,9 +22,26 @@ class TrackingDB:
 
     def __init__(self, db_path: str = "tracking.db"):
         self.db_path = db_path
-        self.conn = sqlite3.connect(self.db_path)
-        self.conn.row_factory = sqlite3.Row
         self._create_tables()
+
+    def _get_conn(self):
+        # New connection for the current thread
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def __enter__(self) -> "TrackingDB":
+        return self
+    
+    def __exit__(self, exc_type, exc_value, traceback):
+        with self._get_conn() as conn:
+            conn.close()
+
+    def close(self) -> None:
+        with self._get_conn() as conn:
+            if conn:
+                conn.close()
+                conn = None
     
     def _create_tables(self):
         """
@@ -32,29 +55,39 @@ class TrackingDB:
           - target_ref: e.g. Klaviyo profile ID, MYOB invoice number
           - error_message: last error if failed
         """
-        cur = self.conn.cursor()
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS sync_items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                job_type TEXT NOT NULL,
-                source TEXT NOT NULL,
-                external_id TEXT NOT NULL,
-                status TEXT NOT NULL,
-                target_ref TEXT,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                error_message TEXT,
-                UNIQUE (job_type, source, external_id)
+        with self._get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS sync_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    job_type TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    external_id TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (status IN ('PENDING', 'SUCCESS', 'FAIL')),
+                    target_ref TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    error_message TEXT,
+                    retry_count INTEGER DEFAULT 0,
+                    last_error_code TEXT,
+                    UNIQUE (job_type, source, external_id)
+                )
+                """
             )
-            """
-        )
-        self.conn.commit()
+            # Helpful indexes if the table grows large
+            cur.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_sync_items_job_status
+                ON sync_items (job_type, status)
+                """
+            )
+            conn.commit()
 
     def _now(self) -> str:
         return datetime.utcnow().isoformat(timespec="seconds")
     
-    # public API
+    # --- public API ---
 
     def upsert_pending(
         self,
@@ -62,21 +95,22 @@ class TrackingDB:
         source: str,
         external_id: str
     ) -> None:
-        cur = self.conn.cursor()
         now = self._now()
-        try:
-            cur.execute(
-                """
-                INSERT INTO sync_items (job_type, source, external_id, status, target_ref,
-                                        created_at, updated_at, error_message)
-                VALUES (?, ?, ?, 'PENDING', NULL, ?, ?, NULL)
-                """,
-                (job_type, source, external_id, now, now)
-            )
-        except sqlite3.IntegrityError:
-            # already exists, update timestamp
-            pass
-        self.conn.commit()
+        with self._get_conn() as conn:
+            cur = conn.cursor()
+            try:
+                cur.execute(
+                    """
+                    INSERT INTO sync_items (job_type, source, external_id, status, target_ref,
+                                            created_at, updated_at, error_message, retry_count, last_error_code)
+                    VALUES (?, ?, ?, ?, NULL, ?, ?, NULL, 0, NULL)
+                    """,
+                    (job_type, source, external_id, SyncStatus.PENDING.value ,now, now)
+                )
+            except sqlite3.IntegrityError:
+                # already exists, update timestamp
+                pass
+            conn.commit()
 
     def mark_success(
             self,
@@ -88,44 +122,68 @@ class TrackingDB:
         """
         Mark item as SUCCESS and optionally store target_ref (e.g. profile_id).
         """
-        cur = self.conn.cursor()
         now = self._now()
-        cur.execute(
-            """
-            UPDATE sync_items
-            SET status = 'SUCCESS',
-                target_ref = COALESCE(?, target_ref),
-                error_message = NULL,
-                updated_at = ?
-            WHERE job_type = ? AND source = ? AND external_id = ?
-            """,
-            (target_ref, now, job_type, source, external_id),
-        )
-        self.conn.commit()
+        with self._get_conn() as conn:
+            cur = conn.cursor()
+            
+            cur.execute(
+                """
+                UPDATE sync_items
+                SET status =  ?,
+                    target_ref = COALESCE(?, target_ref),
+                    error_message = NULL,
+                    last_error_code = NULL,
+                    updated_at = ?
+                WHERE job_type = ? AND source = ? AND external_id = ?
+                """,
+                (SyncStatus.SUCCESS.value, target_ref, now, job_type, source, external_id),
+            )
+            conn.commit()
 
     def mark_failure(
             self,
             job_type: str,
             source: str,
             external_id: str,
-            error_message: str
+            error_message: str,
+            error_code: Optional[str] = None,
+            increment_retry: bool = True
     ) -> None:
         """
         Mark item as FAIL and store the last error.
         """
-        cur = self.conn.cursor()
         now = self._now()
-        cur.execute(
+        with self._get_conn() as conn:
+            cur = conn.cursor()
+
+            if increment_retry:
+                retry_update = "retry_count = retry_count + 1,"
+            else:
+                retry_update = ""
+
+            query = f"""
+                UPDATE sync_items
+                SET status = ?,
+                    {retry_update}
+                    last_error_code = ?,
+                    updated_at = ?,
+                    error_message = ?
+                WHERE job_type = ? AND source = ? AND external_id = ?
             """
-            UPDATE sync_items
-            SET status = 'FAIL',
-                error_message = ?,
-                updated_at = ?
-            WHERE job_type = ? AND source = ? AND external_id = ?
-            """,
-            (error_message[:500], now, job_type, source, external_id),
-        )
-        self.conn.commit()
+
+            cur.execute(
+                query,
+                (
+                    SyncStatus.FAIL.value,
+                    error_code,
+                    now,
+                    error_message[:500],
+                    job_type,
+                    source,
+                    external_id,
+                ),
+            )
+            conn.commit()
 
     def get_item(
             self,
@@ -136,42 +194,63 @@ class TrackingDB:
         """
         Fetch a single tracked item, or None if not found.
         """
-        cur = self.conn.cursor()
-        cur.execute(
-            """
-            SELECT *
-            FROM sync_items
-            WHERE job_type = ? AND source = ? AND external_id = ?
-            """,
-            (job_type, source, external_id),
-        )
-        row = cur.fetchone()
-        return dict(row) if row else None
+        with self._get_conn() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                SELECT *
+                FROM sync_items
+                WHERE job_type = ? AND source = ? AND external_id = ?
+                """,
+                (job_type, source, external_id),
+            )
+            row = cur.fetchone()
+            return dict(row) if row else None
     
     def list_items(
         self,
         job_type: Optional[str] = None,
-        status: Optional[str] = None,
+        status: Optional[SyncStatus] = None,
         limit: int = 100,
-    ) -> list[Dict[str, Any]]:
+    ) -> List[Dict[str, Any]]:
         """
         Basic query helper to inspect items (for debugging / UI later).
         """
-        cur = self.conn.cursor()
+        with self._get_conn() as conn:
 
-        query = "SELECT * FROM sync_items WHERE 1=1"
-        params: list[Any] = []
+            cur = conn.cursor()
 
-        if job_type:
-            query += " AND job_type = ?"
-            params.append(job_type)
-        if status:
-            query += " AND status = ?"
-            params.append(status)
+            query = "SELECT * FROM sync_items WHERE 1=1"
+            params: list[Any] = []
 
-        query += " ORDER BY updated_at DESC LIMIT ?"
-        params.append(limit)
+            if job_type:
+                query += " AND job_type = ?"
+                params.append(job_type)
+            if status:
+                query += " AND status = ?"
+                params.append(status.value)
 
-        cur.execute(query, params)
-        rows = cur.fetchall()
-        return [dict(r) for r in rows]
+            query += " ORDER BY updated_at DESC LIMIT ?"
+            params.append(limit)
+
+            cur.execute(query, params)
+            rows = cur.fetchall()
+            return [dict(r) for r in rows]
+    
+    def get_pending_items(
+        self,
+        job_type: str,
+        limit: int = 100,
+    ) -> List[Dict[str, Any]]:
+        """
+        Docstring for get_pending_items
+        
+        :param self: Description
+        :param job_type: Description
+        :type job_type: str
+        :param limit: Description
+        :type limit: int
+        :return: Description
+        :rtype: Any
+        """
+        return self.list_items(job_type=job_type, status=SyncStatus.PENDING, limit=limit)
