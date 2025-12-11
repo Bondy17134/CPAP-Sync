@@ -12,7 +12,7 @@ Purpose: Central configuration manager - loads all API credentials and URLs from
     - Homebase username, password & URL
 """
 
-class Config:
+class KlaviyoConfig:
     def __init__(self, env_file=".env"):
         load_dotenv(env_file, override=True)
         # For Klaviyo Sync

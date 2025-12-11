@@ -1,5 +1,5 @@
 # Import logging module
-from utils.logger import LoggingSetup
+from utils.logging import LoggingSetup
 from utils.constants import LEADS_LIST_ID, SUPABASE_API_KEY, SUPABASE_URL
 
 # Import domain modules
@@ -11,20 +11,20 @@ from jobs.domains.list_manager import ListManager
 # Import API clients and tracking
 from classes.api_client_homebase import HomebaseAPI
 from classes.api_client_klaviyo import KlaviyoAPI
-from classes.config import Config
+from classes.config.klaviyo_config import KlaviyoConfig
 from classes.tracking_supabase import SupabaseTrackingDB
 
 class SyncHomebase:
     def __init__(self):
 
         # Initialize domain modules
-        self.homebase = HomebaseRetriever(Config())
+        self.homebase = HomebaseRetriever(KlaviyoConfig())
         self.customer_manager = CustomerManager()
         self.event_builder = EventBuilder()
         self.lists_manager = ListManager()
 
-        self.homebase_api = HomebaseAPI(Config())
-        self.klaviyo = KlaviyoAPI(Config())
+        self.homebase_api = HomebaseAPI(KlaviyoConfig())
+        self.klaviyo = KlaviyoAPI(KlaviyoConfig())
 
         # Initialize tracking DB
         self.tracking_db = SupabaseTrackingDB(SUPABASE_URL, SUPABASE_API_KEY)

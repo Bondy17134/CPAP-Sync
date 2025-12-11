@@ -1,4 +1,4 @@
-from classes.config import Config
+from classes.config.klaviyo_config import KlaviyoConfig
 import requests 
 import logging
 

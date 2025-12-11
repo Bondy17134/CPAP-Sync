@@ -5,7 +5,7 @@ Responsible for finding or creating customer profiles in Klaviyo from various so
 import logging
 from classes.api_client_klaviyo import KlaviyoAPI
 from classes.api_client_lightspeed import LightspeedAPI
-from classes.config import Config
+from klaviyo_config import Config
 
 
 class CustomerManager:

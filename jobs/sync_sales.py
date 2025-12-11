@@ -3,12 +3,12 @@ FilterSales - Refactored with Domain Separation
 Orchestrates the 5 domain modules to process sales syncs.
 """
 # Import logging module
-from utils.logger import LoggingSetup
+from utils.logging import LoggingSetup
 from utils.constants import MASTER_CUSTOMER_LIST_ID, SUPABASE_API_KEY, SUPABASE_URL
 
 from classes.api_client_lightspeed import LightspeedAPI
 from classes.api_client_klaviyo import KlaviyoAPI
-from classes.config import Config
+from classes.config.klaviyo_config import KlaviyoConfig
 from classes.tracking_supabase import SupabaseTrackingDB
 
 # Import domain modules
@@ -60,8 +60,8 @@ class SyncSales:
         self.list_manager = ListManager()
 
         # Initialize API clients (still needed for some operations)
-        self.lightspeed = LightspeedAPI(Config())
-        self.klaviyo = KlaviyoAPI(Config())
+        self.lightspeed = LightspeedAPI(KlaviyoConfig())
+        self.klaviyo = KlaviyoAPI(KlaviyoConfig())
 
         # Initialize logging
         self.master_customer_list_id = MASTER_CUSTOMER_LIST_ID

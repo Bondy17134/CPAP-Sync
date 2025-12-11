@@ -1,4 +1,4 @@
-from classes.config import Config
+from klaviyo_config import Config
 from classes.api_client_homebase import HomebaseAPI
 
 client = HomebaseAPI(Config())

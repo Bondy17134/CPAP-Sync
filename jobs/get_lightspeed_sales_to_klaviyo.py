@@ -1,11 +1,11 @@
 from classes.api_client_lightspeed import LightspeedAPI
-from classes.config import Config
+from classes.config.klaviyo_config import KlaviyoConfig
 
 class GetLightspeedSales:
 
 
     def __init__(self):
-        self.lightspeed = LightspeedAPI(Config())
+        self.lightspeed = LightspeedAPI(KlaviyoConfig())
         self.customer_groups = self.lightspeed.get_customer_groups()
         self.register = self.lightspeed.get_registers()
         self.date_to = ""

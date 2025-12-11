@@ -4,7 +4,7 @@ Responsible for building Klaviyo event payloads for different sync types.
 """
 import logging
 from classes.api_client_lightspeed import LightspeedAPI
-from classes.config import Config
+from klaviyo_config import Config
 
 
 class EventBuilder:

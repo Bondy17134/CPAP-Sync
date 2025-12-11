@@ -1,5 +1,5 @@
 from classes.api_client_klaviyo import KlaviyoAPI
-from classes.config import Config
+from klaviyo_config import Config
 
 klaviyo = KlaviyoAPI(Config())
 

@@ -4,7 +4,7 @@ Responsible for managing Klaviyo profile list memberships.
 """
 import logging
 from classes.api_client_klaviyo import KlaviyoAPI
-from classes.config import Config
+from klaviyo_config import Config
 
 from utils.constants import DS_CUSTOMER_MASTER_LIST_ID
 

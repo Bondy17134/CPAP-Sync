@@ -1,6 +1,6 @@
 from classes.api_client_klaviyo import KlaviyoAPI
 #from classes.api_client_lightspeed import LightspeedAPI
-from classes.config import Config
+from klaviyo_config import Config
 #from classes.db
 from classes.api_client_homebase import HomebaseAPI
 #from classes.term_colour import TermColour

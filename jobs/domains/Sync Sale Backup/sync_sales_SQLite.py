@@ -8,7 +8,7 @@ from utils.constants import MASTER_CUSTOMER_LIST_ID
 
 from classes.api_client_lightspeed import LightspeedAPI
 from classes.api_client_klaviyo import KlaviyoAPI
-from classes.config import Config
+from klaviyo_config import Config
 from classes.tracking_db import TrackingDB, SyncStatus
 
 # Import domain modules
