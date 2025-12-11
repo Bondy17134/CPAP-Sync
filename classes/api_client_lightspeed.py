@@ -16,8 +16,8 @@ Purpose: Handles ALL communication with Lightspeed Retail POS API
 """
 class LightspeedAPI:
     def __init__(self, config):
-        self.token = config.lightspeed_token
-        self.base_url = config.lightspeed_url
+        self.token = config.lightspeed_klaviyo_token
+        self.base_url = config.lightspeed_klaviyo_url
 
     def search_with_pagination(self, endpoint, params):
         offset = 0

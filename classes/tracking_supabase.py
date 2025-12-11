@@ -184,7 +184,6 @@ class SupabaseTrackingDB:
         except Exception as e:
             print(f"list_items error: {e}")
             return []
-
     
     def get_pending_items(
         self,

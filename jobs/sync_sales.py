@@ -105,6 +105,13 @@ class SyncSales:
         # 3. Process each sale
         for index, sale in enumerate(filtered_sales):
             external_id = sale.get("receipt_number") or str(sale.get("id"))
+
+            # Idempotency check: skip if already successfully processed
+            existing = self.tracking_db.get_item(job_type, source, external_id)
+            if existing and existing['status'] == 'SUCCESS':
+                self.logger.info(f"Skipping {external_id} - already processed")
+                continue
+
             try:
                 # Create / ensure a PENDING row for this sale in tracking DB
                 self.tracking_db.upsert_pending(

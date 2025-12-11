@@ -49,6 +49,12 @@ class SyncHomebase:
             # Use patient email or ID as external_id
             external_id = patient.get("email") or patient.get("id", "unknown")
 
+            # Idempotency check: skip if already successfully processed
+            existing = self.tracking_db.get_item(job_type, source, external_id)
+            if existing and existing['status'] == 'SUCCESS':
+                self.logger.info(f"Skipping patient {external_id} - already processed")
+                continue
+
             try:
                 # Track as pending in Supabase
                 self.tracking_db.upsert_pending(

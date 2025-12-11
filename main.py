@@ -21,13 +21,13 @@ def main():
     
     #print(filter_sales_instance.filter_cpap_machines())
 
-    #print(filter_sales_instance.filter_cpap_trials())
+    print(filter_sales_instance.filter_cpap_trials())
 
     #print(filter_sales_instance.filter_post_study_consults())
 
     #print(filter_sales_instance.filter_sleep_studies())
 
-    print(homebase_job.process_homebase_sync("2025-01-01", "2025-01-03"))
+    #print(homebase_job.process_homebase_sync("2025-01-01", "2025-01-03"))
 
 
 
