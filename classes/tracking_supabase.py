@@ -72,22 +72,32 @@ class SupabaseTrackingDB:
     ) -> None:
         """
         Mark item as SUCCESS and optionally store target_ref (e.g. profile_id).
+        Uses upsert to create record if it doesn't exist.
         """
         now = self._now()
 
-        update_data = {
+        payload = {
+            "job_type": job_type,
+            "source": source,
+            "external_id": external_id,
             "status": SyncStatus.SUCCESS.value,
             "updated_at": now,
             "error_message": None,
-            "last_error_code": None
+            "last_error_code": None,
+            "retry_count": 0
         }
+
+        # Add created_at for new records
+        payload["created_at"] = now
+
         if target_ref is not None:
-            update_data["target_ref"] = target_ref
+            payload["target_ref"] = target_ref
 
         try:
-            self.supabase.table(self.table).update(update_data).eq(
-                "job_type", job_type
-            ).eq("source", source).eq("external_id", external_id).execute()
+            self.supabase.table(self.table).upsert(
+                payload,
+                on_conflict="job_type,source,external_id"
+            ).execute()
         except Exception as e:
             raise Exception(f"Supabase mark_success error: {str(e)}")
 
@@ -126,18 +136,23 @@ class SupabaseTrackingDB:
         if increment_retry:
             retry_count += 1
 
-        update_data = {
+        payload = {
+            "job_type": job_type,
+            "source": source,
+            "external_id": external_id,
             "status": SyncStatus.FAIL.value,
             "updated_at": now,
+            "created_at": now,  # For new records
             "error_message": error_message[:500],
             "last_error_code": error_code,
             "retry_count": retry_count
         }
 
         try:
-            self.supabase.table(self.table).update(update_data).eq(
-                "job_type", job_type
-            ).eq("source", source).eq("external_id", external_id).execute()
+            self.supabase.table(self.table).upsert(
+                payload,
+                on_conflict="job_type,source,external_id"
+            ).execute()
         except Exception as e:
             raise Exception(f"Supabase mark_failure error: {str(e)}")
 

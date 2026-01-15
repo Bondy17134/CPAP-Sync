@@ -49,7 +49,7 @@ class SalesFilter:
         configs = {}
         for row in resp.data:
             configs[row['sync_type']] = {
-                'skus': row['skus'],  # Already a list from JSONB
+                'skus': row['skus'],  # Already a list from JSON
                 'event_name': row['event_name'],
                 'category_name': row['category_name']
             }

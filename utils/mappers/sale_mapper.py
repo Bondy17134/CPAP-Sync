@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 import json
 import logging
 
-from functions import map_branch_to_warehouse
+from utils.mappers.branch_mapper import BranchMapper
 
 
 class SaleMapper:
@@ -49,7 +49,7 @@ class SaleMapper:
     
 
 
-        warehouse = map_branch_to_warehouse(branch)
+        warehouse = BranchMapper.map_branch_to_warehouse(branch)
 
         if sale['source'] == "SHOPIFY":
             branch = "ONLI"
@@ -204,7 +204,7 @@ class SaleMapper:
         converted_datetime = timezone_plus_10.isoformat()
 
 
-        warehouse = map_branch_to_warehouse(branch)
+        warehouse = BranchMapper.map_branch_to_warehouse(branch)
 
         # if sale['source'] == "SHOPIFY":
         #     branch = "ONLI"

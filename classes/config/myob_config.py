@@ -10,6 +10,9 @@ class MYOBConfig:
         load_dotenv(env_file, override=True)
         self.lightspeed_myob_token = os.environ.get("LIGHTSPEED_MYOB_TOKEN")
         self.lightspeed_myob_url = os.environ.get("LIGHTSPEED_MYOB_URL")
+        # Add klaviyo attributes as None for compatibility with LightspeedAPI
+        self.lightspeed_klaviyo_token = None
+        self.lightspeed_klaviyo_url = None
         self.myob_username = os.environ.get("MYOB_USERNAME")
         self.myob_password = os.environ.get("MYOB_PASSWORD")
         self.myob_tenant = os.environ.get("MYOB_TENANT")

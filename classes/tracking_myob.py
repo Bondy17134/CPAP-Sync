@@ -64,7 +64,7 @@ class MYOBSyncTracker:
                 external_id=sale_id,
                 target_ref=myob_invoice_ref
             )
-            logger.info(f"✓ Sale {sale_id} marked as SUCCESS (MYOB Ref: {myob_invoice_ref})")
+            logger.info(f"[SUCCESS] Sale {sale_id} marked as SUCCESS (MYOB Ref: {myob_invoice_ref})")
         except Exception as e:
             logger.warning(f"Failed to mark sale {sale_id} as success: {e}")
 
@@ -91,7 +91,7 @@ class MYOBSyncTracker:
                 error_code=error_code,
                 increment_retry=True
             )
-            logger.error(f"✗ Sale {sale_id} marked as FAILED: {error_message}")
+            logger.error(f"[FAILED] Sale {sale_id} marked as FAILED: {error_message}")
         except Exception as e:
             logger.warning(f"Failed to mark sale {sale_id} as failed: {e}")
 

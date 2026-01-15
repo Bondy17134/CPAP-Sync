@@ -31,15 +31,21 @@ class SyncSales:
     5. ListManager - Manage profile list memberships
     """
 
-    def __init__(self, start_date="2025-08-20", end_date="2025-08-21", use_supabase_configs=True):
+    def __init__(self, start_date=None, end_date=None, use_supabase_configs=True):
         """
         Initialize with domain modules and reference data.
 
         Args:
-            start_date (str): Start date for sales fetch
-            end_date (str): End date for sales fetch
+            start_date (str): Start date for sales fetch (YYYY-MM-DD). Default: 3 days ago
+            end_date (str): End date for sales fetch (YYYY-MM-DD). Default: yesterday
             use_supabase_configs (bool): Load product configs from Supabase (default: True)
         """
+        # Set default dates if not provided
+        from datetime import datetime, timedelta
+        if not start_date:
+            start_date = (datetime.today() - timedelta(days=3)).strftime('%Y-%m-%d')
+        if not end_date:
+            end_date = (datetime.today() - timedelta(days=1)).strftime('%Y-%m-%d')
         # Initialize tracking DB 
         self.tracking_db = SupabaseTrackingDB(SUPABASE_URL, SUPABASE_API_KEY)
 
