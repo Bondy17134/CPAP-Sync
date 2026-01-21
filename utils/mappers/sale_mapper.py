@@ -8,7 +8,8 @@ from utils.mappers.branch_mapper import BranchMapper
 
 
 class SaleMapper:
-    def map_lightspeed_sale_to_myob(sale, customer_id, branch, products, registers, lightspeed_api, myob_session):
+    @staticmethod
+    def map_lightspeed_sale_to_myob(sale, myob_customer_id, branch, products, registers, lightspeed_api, myob_session):
         #Test Customer 1208554 - Test 2Gen Import
         
         sku_list = [
@@ -40,8 +41,12 @@ class SaleMapper:
         else:
             sale_type = "Invoice"
         logging.debug(f"Sale Type: {sale_type}")
-        
-        date = datetime.fromisoformat(sale['sale_date'])
+
+        # Parse sale date - handle both ISO format and Z suffix
+        sale_date_str = sale['sale_date']
+        if sale_date_str.endswith('Z'):
+            sale_date_str = sale_date_str.replace('Z', '+00:00')
+        date = datetime.fromisoformat(sale_date_str)
         # Define the +10:00 timezone
         timezone_plus_10 = date + timedelta(hours=10)
         # Convert the UTC datetime to +10:00 timezone
@@ -64,7 +69,7 @@ class SaleMapper:
             "VendRef"   : {"value": sale['invoice_number']},
             "CustomerOrder": {"value": sale['invoice_number']},
             #"Amount": {"value": sale['total_price']},
-            "CustomerID": {"value": customer_id},
+            "CustomerID": {"value": myob_customer_id},
             "FinancialDetails": {
                 "CustomerTaxZone": {"value": "DOMINC"},
             },
@@ -189,6 +194,7 @@ class SaleMapper:
 
         return myob_payload
 
+    @staticmethod
     def map_lightspeed_shopify_sale_to_myob(sale, customer_id, branch, products, registers, lightspeed_api, myob_session, billing_address, shipping_address):
         #Test Customer 1208554 - Test 2Gen Import
 
@@ -197,7 +203,12 @@ class SaleMapper:
         else:
             sale_type = "IN"
         logging.debug(f"Sale Type: {sale_type}")
-        date = datetime.fromisoformat(sale['sale_date'])
+
+        # Parse sale date - handle both ISO format and Z suffix
+        sale_date_str = sale['sale_date']
+        if sale_date_str.endswith('Z'):
+            sale_date_str = sale_date_str.replace('Z', '+00:00')
+        date = datetime.fromisoformat(sale_date_str)
         # Define the +10:00 timezone
         timezone_plus_10 = date + timedelta(hours=10)
         # Convert the UTC datetime to +10:00 timezone

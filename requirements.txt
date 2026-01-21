@@ -1,0 +1,27 @@
+# CPAP-Sync Project Dependencies
+# Python 3.7+ required
+
+# Core HTTP/API
+requests==2.32.5
+
+# Supabase (Database & Tracking)
+supabase==2.25.1
+postgrest==2.25.1
+
+# Environment Variables
+python-dotenv==1.0.1
+
+# Async HTTP (for concurrent API calls)
+aiohttp>=3.9.0
+
+# Data Validation
+pydantic>=2.0.0
+
+# CLI Tools (optional, for enhanced CLI features)
+click>=8.0.0
+
+# Testing (development only)
+pytest>=7.0.0
+
+# Type Hints (Python 3.7 compatibility)
+typing-extensions>=4.0.0

@@ -93,20 +93,20 @@ def run_klaviyo_sync(date_from=None, date_to=None):
     # Uncomment the jobs you want to run:
 
     logger.info("\n[1] CPAP Machines Sync")
-    # results = filter_sales_instance.filter_cpap_machines()
-    # logger.info(f"Result: {results}")
+    #results = filter_sales_instance.filter_cpap_machines()
+    #logger.info(f"Result: {results}")
 
     logger.info("\n[2] CPAP Trials Sync")
-    # results = filter_sales_instance.filter_cpap_trials()
-    # logger.info(f"Result: {results}")
+    #results = filter_sales_instance.filter_cpap_trials()
+    #logger.info(f"Result: {results}")
 
     logger.info("\n[3] Post-Study Consults Sync")
-    # results = filter_sales_instance.filter_post_study_consults()
-    # logger.info(f"Result: {results}")
+    #results = filter_sales_instance.filter_post_study_consults()
+    #logger.info(f"Result: {results}")
 
     logger.info("\n[4] Sleep Studies Sync")
-    # results = filter_sales_instance.filter_sleep_studies()
-    # logger.info(f"Result: {results}")
+    #results = filter_sales_instance.filter_sleep_studies()
+    #logger.info(f"Result: {results}")
 
     logger.info("\n" + "="*70)
     logger.info("KLAVIYO SYNC COMPLETED")
